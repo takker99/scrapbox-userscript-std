@@ -24,7 +24,7 @@ export interface GetPageOption<R extends Response | undefined>
   projects?: string[];
 }
 
-/** Constructs a request for the `/api/pages/:project/:title` endpoint
+/** Constructs a request for the `/api/pages/v2/:project/:title` endpoint
  *
  * @experimental **UNSTABLE**: New API, yet to be vetted.
  *
@@ -46,7 +46,7 @@ export const makeGetPageRequest = <R extends Response | undefined>(
   ]);
 
   return new Request(
-    `${baseURL}api/pages/${project}/${encodeTitleURI(title)}?${params}`,
+    `${baseURL}api/pages/v2/${project}/${encodeTitleURI(title)}?${params}`,
     sid ? { headers: { Cookie: cookie(sid) } } : undefined,
   );
 };
