@@ -157,11 +157,12 @@ export const push = async (
     });
   }
   const socket = unwrapOk(result);
-  const pullResult = await pull(project, title, options);
-  if (isErr(pullResult)) return pullResult;
-  let metadata = unwrapOk(pullResult);
 
   try {
+    const pullResult = await pull(project, title, options);
+    if (isErr(pullResult)) return pullResult;
+    let metadata = unwrapOk(pullResult);
+
     let attempts = 0;
     let changes: ChangeToPush[] | [DeletePageChange] = [];
     let reason: "NotFastForwardError" | "DuplicateTitleError" | undefined;
