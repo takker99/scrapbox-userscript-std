@@ -7,14 +7,14 @@ import type { Result } from "option-t/plain_result";
 import type { Socket } from "socket.io-client";
 import { pinNumber } from "./pin.ts";
 
-export interface PatchMetadata extends Page<boolean> {
+export type PatchMetadata = Page & {
   /** Number of retry attempts for page modification
    *
    * Starts at `0` for the first attempt and increments with each retry.
    * This helps track and handle concurrent modification conflicts.
    */
   attempts: number;
-}
+};
 
 /**
  * Function used in {@linkcode patch} to generate a patch from the current page state

@@ -3,9 +3,8 @@ import type {
   NotFoundError,
   NotLoggedInError,
   NotMemberError,
+  Page,
   PageList,
-  PageWithInfoboxDefinition,
-  PageWithoutInfoboxDefinition,
 } from "@cosense/types/rest";
 import { cookie } from "./auth.ts";
 import { parseHTTPError } from "./parseHTTPError.ts";
@@ -58,10 +57,7 @@ const getPage_fromResponse: GetPage["fromResponse"] = async (res) =>
   mapErrAsyncForResult(
     await mapAsyncForResult(
       responseIntoResult(res),
-      (res) =>
-        res.json() as Promise<
-          PageWithInfoboxDefinition | PageWithoutInfoboxDefinition
-        >,
+      (res) => res.json() as Promise<Page>,
     ),
     async (
       error,
@@ -111,9 +107,7 @@ export interface GetPage {
    */
   fromResponse: (
     res: Response,
-  ) => Promise<
-    Result<PageWithInfoboxDefinition | PageWithoutInfoboxDefinition, PageError>
-  >;
+  ) => Promise<Result<Page, PageError>>;
 
   (
     project: string,
@@ -121,7 +115,7 @@ export interface GetPage {
     options?: GetPageOption,
   ): Promise<
     Result<
-      PageWithInfoboxDefinition | PageWithoutInfoboxDefinition,
+      Page,
       PageError | FetchError
     >
   >;
@@ -136,6 +130,10 @@ export type PageError =
 
 /** Retrieves JSON data for a specified page
  *
+ * The `/api/pages/v2/:project/:title` endpoint is used. For a non-existent
+ * title, public projects return a 404 error, while private projects may
+ * return a 200 response with `persistent: false` (a page template).
+ *
  * @param project The project name containing the desired page
  * @param title The page title to retrieve (case insensitive)
  * @param options Additional configuration options for the request
@@ -148,7 +146,7 @@ export const getPage: GetPage = /* @__PURE__ */ (() => {
   ) =>
     andThenAsyncForResult<
       Response,
-      PageWithInfoboxDefinition | PageWithoutInfoboxDefinition,
+      Page,
       PageError | FetchError
     >(
       await setDefaults(options ?? {}).fetch(

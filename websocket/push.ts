@@ -181,14 +181,18 @@ export const push = async (
       attempts++;
 
       // Empty changes indicate operation cancellation
-      if (changes.length === 0) return createOk(metadata.commitId);
+      if (changes.length === 0) {
+        return createOk(metadata.persistent ? metadata.commitId : "");
+      }
 
-      // Prepare commit data for WebSocket transmission
+      // Prepare commit data for WebSocket transmission.
+      // A non-persistent page template has no commitId; use an empty parentId
+      // for the initial commit that creates the page.
       const data: PageCommit = {
         kind: "page", // Indicates page modification
         projectId: metadata.projectId, // Project scope
         pageId: metadata.id, // Target page
-        parentId: metadata.commitId, // Base commit for change
+        parentId: metadata.persistent ? metadata.commitId : "", // Base commit for change
         userId: metadata.userId, // Change author
         changes, // Actual modifications
         cursor: null, // No cursor position
@@ -203,9 +207,8 @@ export const push = async (
       while (true) {
         const result = await emit(socket, "commit", data);
         if (isOk(result)) {
-          // Update local commit ID on successful push
-          metadata.commitId = unwrapOk(result).commitId;
-          return createOk(metadata.commitId);
+          // Return the new commit ID on successful push
+          return createOk(unwrapOk(result).commitId);
         }
 
         const error = unwrapErr(result);
