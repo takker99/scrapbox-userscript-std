@@ -2,8 +2,7 @@ import type {
   NotFoundError,
   NotLoggedInError,
   NotMemberError,
-  PageWithInfoboxDefinition,
-  PageWithoutInfoboxDefinition,
+  Page,
 } from "@cosense/types/rest";
 import type { ResponseOfEndpoint } from "../../../targeted_response.ts";
 import { type BaseOptions, setDefaults } from "../../../util.ts";
@@ -53,6 +52,10 @@ export const makeGetPageRequest = <R extends Response | undefined>(
 
 /** Retrieves JSON data for a specified page
  *
+ * The `/api/pages/v2/:project/:title` endpoint is used. For a non-existent
+ * title, public projects return a 404 error, while private projects may
+ * return a 200 response with `persistent: false` (a page template).
+ *
  * @experimental **UNSTABLE**: New API, yet to be vetted.
  *
  * @param project The project name containing the desired page
@@ -71,7 +74,7 @@ export const getPage = <R extends Response | undefined = Response>(
   options?: GetPageOption<R>,
 ): Promise<
   ResponseOfEndpoint<{
-    200: PageWithInfoboxDefinition | PageWithoutInfoboxDefinition;
+    200: Page;
     404: NotFoundError;
     401: NotLoggedInError;
     403: NotMemberError;
@@ -81,7 +84,7 @@ export const getPage = <R extends Response | undefined = Response>(
     makeGetPageRequest(project, title, options),
   ) as Promise<
     ResponseOfEndpoint<{
-      200: PageWithInfoboxDefinition | PageWithoutInfoboxDefinition;
+      200: Page;
       404: NotFoundError;
       401: NotLoggedInError;
       403: NotMemberError;

@@ -4,6 +4,7 @@
  */
 
 export * from "./pages.ts";
+export * from "./relatedPages.ts";
 export * from "./table.ts";
 export * from "./project.ts";
 export * from "./profile.ts";
