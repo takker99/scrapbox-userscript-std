@@ -3,7 +3,7 @@ name: publish
 
 env:
   DENO_VERSION: 2.x
-  NODE_VERSION: 20.x
+  NODE_VERSION: 24.x
   DENO_TLS_CA_STORE: system
 
 on:
@@ -35,10 +35,11 @@ jobs:
         with:
           deno-version: ${{ env.DENO_VERSION }}
           cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
           registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
       - name: Build npm package
         run: deno task npm:build
         env:
@@ -46,5 +47,3 @@ jobs:
       - name: Publish to npm
         run: npm publish --provenance --access=public
         working-directory: ./npm
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
