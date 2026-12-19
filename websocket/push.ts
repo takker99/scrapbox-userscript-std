@@ -86,6 +86,7 @@ export interface UnexpectedError extends ErrorLike {
  */
 export type PushError =
   | RetryError
+  | UnexpectedError
   | SocketIOServerDisconnectError
   | UnexpectedRequestError
   | NotFoundError
@@ -232,7 +233,15 @@ export const push = async (
           // Fetch latest page state
           const pullResult = await pull(project, title, options);
           if (isErr(pullResult)) return pullResult;
-          metadata = unwrapOk(pullResult);
+          const latest = unwrapOk(pullResult);
+          if (latest.id !== metadata.id) {
+            return createErr({
+              name: "UnexpectedError",
+              message:
+                `Page ID changed from "${metadata.id}" to "${latest.id}" while resolving NotFastForwardError`,
+            });
+          }
+          metadata = latest;
         }
 
         // Store error for next attempt and regenerate changes
