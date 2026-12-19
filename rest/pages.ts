@@ -47,7 +47,7 @@ const getPage_toRequest: GetPage["toRequest"] = (
   ]);
 
   return new Request(
-    `https://${hostName}/api/pages/${project}/${
+    `https://${hostName}/api/pages/v2/${project}/${
       encodeTitleURI(title)
     }?${params}`,
     sid ? { headers: { Cookie: cookie(sid) } } : undefined,
@@ -85,7 +85,7 @@ const getPage_fromResponse: GetPage["fromResponse"] = async (res) =>
   );
 
 export interface GetPage {
-  /** Constructs a request for the `/api/pages/:project/:title` endpoint
+  /** Constructs a request for the `/api/pages/v2/:project/:title` endpoint
    *
    * @param project The project name containing the desired page
    * @param title The page title to retrieve (case insensitive)
