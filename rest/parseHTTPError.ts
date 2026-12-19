@@ -66,15 +66,15 @@ export const parseHTTPError = async <
     if (!isErrorNames(json.name)) return;
     if (!isString(json.message)) return;
     if (json.name === "NotLoggedInError") {
-      if (!isRecord(json.detals)) return;
-      if (!isString(json.detals.project)) return;
-      if (!isArrayOf(isLoginStrategies)(json.detals.loginStrategies)) return;
+      if (!isRecord(json.details)) return;
+      if (!isString(json.details.project)) return;
+      if (!isArrayOf(isLoginStrategies)(json.details.loginStrategies)) return;
       return {
         name: json.name,
         message: json.message,
         details: {
-          project: json.detals.project,
-          loginStrategies: json.detals.loginStrategies,
+          project: json.details.project,
+          loginStrategies: json.details.loginStrategies,
         },
       } as unknown as RESTfullAPIErrorMap[ErrorNames];
     }
