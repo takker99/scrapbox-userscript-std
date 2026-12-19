@@ -51,7 +51,6 @@ export const connect = (socket?: ScrapboxSocket, sid?: string): Promise<
     auth: { protocolVersion: 2 },
     ...(sid
       ? {
-        rejectUnauthorized: false,
         extraHeaders: {
           Cookie: cookie(sid),
           Host: "scrapbox.io",
