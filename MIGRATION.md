@@ -360,7 +360,8 @@ if (isErr(res)) {
   (a union) rather than `Page<boolean>`. `pull()` can now return a
   non-persistent page, so narrow on `metadata.persistent` before using
   `metadata.commitId`. When pushing to a non-persistent template, the WebSocket
-  layer uses an empty string as `PageCommit.parentId` for the initial commit.
+  layer omits `PageCommit.parentId` for the initial commit, matching the
+  official client (the server rejects an empty string).
 
 ## 6. Verification
 
