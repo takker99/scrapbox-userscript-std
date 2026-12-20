@@ -1,6 +1,7 @@
 import type { Result } from "option-t/plain_result";
-import type { ChangeToPush } from "@cosense/types/websocket";
+import type { ChangeToPush, DeletePageChange } from "@cosense/types/websocket";
 import { push, type PushError, type PushOptions } from "./push.ts";
+import { suggestUnDupTitle } from "./suggestUnDupTitle.ts";
 
 export interface PinOptions extends PushOptions {
   /** Option to control behavior when the target page doesn't exist
@@ -42,7 +43,20 @@ export const pin = (
   push(
     project,
     title,
-    (page) => {
+    (page, _attempts, prev, reason) => {
+      if (reason === "DuplicateTitleError") {
+        const previousTitle = prev.reduce<string | undefined>(
+          (found, change) =>
+            "title" in change && typeof change.title === "string"
+              ? change.title
+              : found,
+          undefined,
+        ) ?? title;
+        const fallbackTitle = suggestUnDupTitle(previousTitle);
+        return prev.map((change) =>
+          "title" in change ? { ...change, title: fallbackTitle } : change
+        ) as ChangeToPush[] | [DeletePageChange];
+      }
       // Skip if already pinned or if page doesn't exist and create=false
       if (
         page.pin > 0 || (!page.persistent && !(options?.create ?? false))

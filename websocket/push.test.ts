@@ -5,6 +5,7 @@ import type { ChangeToPush, DeletePageChange } from "@cosense/types/websocket";
 import type { RobustFetch } from "../rest/robustFetch.ts";
 import type { ScrapboxSocket } from "./socket.ts";
 import { patch } from "./patch.ts";
+import { pin } from "./pin.ts";
 import { push } from "./push.ts";
 
 type CommitPayload = {
@@ -209,4 +210,37 @@ Deno.test("patch picks a new candidate title on each DuplicateTitleError retry",
     commits.map(({ changes }) => changes.find((change) => "title" in change)),
     [{ title: "Renamed" }, { title: "Renamed_2" }, { title: "Renamed_3" }],
   );
+  assertEquals(
+    commits.map(({ changes }) => changes.find((change) => "_update" in change)),
+    [
+      { _update: "line-1", lines: { text: "Renamed" } },
+      { _update: "line-1", lines: { text: "Renamed_2" } },
+      { _update: "line-1", lines: { text: "Renamed_3" } },
+    ],
+  );
+});
+
+Deno.test("pin with create retries with a new title on DuplicateTitleError", async () => {
+  const { socket, commits } = makeSocket([
+    { error: { name: "DuplicateTitleError" } },
+    { data: { commitId: "ack-pinned" } },
+  ]);
+  const result = await pin("pin-duplicate-title", "Example", {
+    fetch: makeFetch(makePage()),
+    socket,
+    create: true,
+    maxAttempts: 2,
+  });
+
+  assertEquals(isOk(result), true);
+  assertEquals(unwrapOk(result), "ack-pinned");
+  assertEquals(
+    commits.map(({ changes }) => changes.find((change) => "title" in change)),
+    [{ title: "Example" }, { title: "Example_2" }],
+  );
+  assertEquals(
+    commits.every(({ changes }) => changes.some((change) => "pin" in change)),
+    true,
+  );
+  assertEquals(Object.hasOwn(commits[0], "parentId"), false);
 });
