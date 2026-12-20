@@ -2,10 +2,10 @@ import {
   createErr,
   createOk,
   isErr,
-  mapForResult,
   type Result,
   unwrapOk,
 } from "option-t/plain_result";
+import { mapForResult } from "option-t/plain_result/map";
 import type {
   NotFoundError,
   NotLoggedInError,
