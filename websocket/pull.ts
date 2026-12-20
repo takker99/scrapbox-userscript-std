@@ -28,12 +28,12 @@ import type { BaseOptions } from "../rest/options.ts";
  * This interface extends the basic {@linkcode Page} type with additional identifiers
  * needed for real-time collaboration and page modifications.
  */
-export interface PushMetadata extends Page<boolean> {
+export type PushMetadata = Page & {
   /** Unique identifier of the project containing the page */
   projectId: string;
   /** Unique identifier of the current user */
   userId: string;
-}
+};
 
 /** Comprehensive error type for page data retrieval operations
  *

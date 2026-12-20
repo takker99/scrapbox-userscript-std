@@ -140,7 +140,9 @@ export type CommitMakeHandler = (
  * @param makeCommit - Function that generates the changes to apply.
  *                    Return empty array to cancel the operation.
  * @param options - Optional configuration for push behavior
- * @returns On success/cancel: new commit ID
+ * @returns On success: the new commit ID returned by the server
+ *          On cancel (empty changes): the current commit ID, or `""` when the
+ *          page is non-persistent and has no commit yet
  *          On max retries: {@linkcode RetryError}
  *          On other errors: Various error types (see {@linkcode PushError})
  */
@@ -182,20 +184,26 @@ export const push = async (
       changes = pending instanceof Promise ? await pending : pending;
       attempts++;
 
-      // Empty changes indicate operation cancellation
-      if (changes.length === 0) return createOk(metadata.commitId);
+      // Empty changes indicate operation cancellation. A non-persistent page
+      // has no commit ID yet, so return an empty string in that case.
+      if (changes.length === 0) {
+        return createOk(metadata.persistent ? metadata.commitId : "");
+      }
 
-      // Prepare commit data for WebSocket transmission
-      const data: PageCommit = {
+      // Prepare commit data for WebSocket transmission.
+      // A non-persistent page template has no commitId; omit parentId for the
+      // initial commit that creates the page. The official client also omits
+      // it (`Page.commitId` is undefined), and the server rejects "".
+      const data = {
         kind: "page", // Indicates page modification
         projectId: metadata.projectId, // Project scope
         pageId: metadata.id, // Target page
-        parentId: metadata.commitId, // Base commit for change
+        ...(metadata.persistent ? { parentId: metadata.commitId } : {}),
         userId: metadata.userId, // Change author
         changes, // Actual modifications
         cursor: null, // No cursor position
         freeze: true, // Prevent concurrent edits
-      };
+      } as PageCommit;
 
       // Inner loop: handles WebSocket communication and error recovery
       // This loop continues until either:
@@ -205,9 +213,8 @@ export const push = async (
       while (true) {
         const result = await emit(socket, "commit", data);
         if (isOk(result)) {
-          // Update local commit ID on successful push
-          metadata.commitId = unwrapOk(result).commitId;
-          return createOk(metadata.commitId);
+          // Return the new commit ID on successful push
+          return createOk(unwrapOk(result).commitId);
         }
 
         const error = unwrapErr(result);

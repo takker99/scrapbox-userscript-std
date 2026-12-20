@@ -4,6 +4,8 @@
 [![npm](https://img.shields.io/npm/v/@cosense/std)](https://www.npmjs.com/package/@cosense/std)
 [![test](https://github.com/takker99/scrapbox-userscript-std/workflows/ci/badge.svg)](https://github.com/takker99/scrapbox-userscript-std/actions?query=workflow%3Aci)
 
+[![Migration guide](https://img.shields.io/badge/migration-0.32.x%20to%200.33.0-blue)](https://github.com/takker99/scrapbox-userscript-std/blob/main/MIGRATION.md)
+
 UNOFFICIAL standard module for Scrapbox UserScript
 
 > **Node.js & npm Notice (since 0.30.0)**

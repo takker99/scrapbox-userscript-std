@@ -3,9 +3,8 @@ import type {
   NotFoundError,
   NotLoggedInError,
   NotMemberError,
+  Page,
   PageList,
-  PageWithInfoboxDefinition,
-  PageWithoutInfoboxDefinition,
 } from "@cosense/types/rest";
 import { cookie } from "./auth.ts";
 import { parseHTTPError } from "./parseHTTPError.ts";
@@ -41,15 +40,17 @@ const getPage_toRequest: GetPage["toRequest"] = (
 ) => {
   const { sid, hostName, followRename, projects } = setDefaults(options ?? {});
 
-  const params = new URLSearchParams([
-    ["followRename", `${followRename ?? true}`],
-    ...(projects?.map?.((id) => ["projects", id]) ?? []),
-  ]);
+  const params = new URLSearchParams();
+  // The API follows renames whenever this parameter is present, even for
+  // `followRename=false`, so omit it entirely when following is disabled.
+  if (followRename !== false) params.append("followRename", "true");
+  for (const id of projects ?? []) params.append("projects", id);
 
+  const query = params.toString();
   return new Request(
-    `https://${hostName}/api/pages/v2/${project}/${
-      encodeTitleURI(title)
-    }?${params}`,
+    `https://${hostName}/api/pages/v2/${project}/${encodeTitleURI(title)}${
+      query ? `?${query}` : ""
+    }`,
     sid ? { headers: { Cookie: cookie(sid) } } : undefined,
   );
 };
@@ -58,10 +59,7 @@ const getPage_fromResponse: GetPage["fromResponse"] = async (res) =>
   mapErrAsyncForResult(
     await mapAsyncForResult(
       responseIntoResult(res),
-      (res) =>
-        res.json() as Promise<
-          PageWithInfoboxDefinition | PageWithoutInfoboxDefinition
-        >,
+      (res) => res.json() as Promise<Page>,
     ),
     async (
       error,
@@ -111,9 +109,7 @@ export interface GetPage {
    */
   fromResponse: (
     res: Response,
-  ) => Promise<
-    Result<PageWithInfoboxDefinition | PageWithoutInfoboxDefinition, PageError>
-  >;
+  ) => Promise<Result<Page, PageError>>;
 
   (
     project: string,
@@ -121,7 +117,7 @@ export interface GetPage {
     options?: GetPageOption,
   ): Promise<
     Result<
-      PageWithInfoboxDefinition | PageWithoutInfoboxDefinition,
+      Page,
       PageError | FetchError
     >
   >;
@@ -136,6 +132,12 @@ export type PageError =
 
 /** Retrieves JSON data for a specified page
  *
+ * The `/api/pages/v2/:project/:title` endpoint is used. A non-existent title
+ * may return a 404 error, or a 200 response with `persistent: false` (a page
+ * template). Both responses were observed even in public projects, so always
+ * check `page.persistent` instead of treating a 200 response as an existing
+ * page.
+ *
  * @param project The project name containing the desired page
  * @param title The page title to retrieve (case insensitive)
  * @param options Additional configuration options for the request
@@ -148,7 +150,7 @@ export const getPage: GetPage = /* @__PURE__ */ (() => {
   ) =>
     andThenAsyncForResult<
       Response,
-      PageWithInfoboxDefinition | PageWithoutInfoboxDefinition,
+      Page,
       PageError | FetchError
     >(
       await setDefaults(options ?? {}).fetch(

@@ -2,8 +2,7 @@ import type {
   NotFoundError,
   NotLoggedInError,
   NotMemberError,
-  PageWithInfoboxDefinition,
-  PageWithoutInfoboxDefinition,
+  Page,
 } from "@cosense/types/rest";
 import type { ResponseOfEndpoint } from "../../../targeted_response.ts";
 import { type BaseOptions, setDefaults } from "../../../util.ts";
@@ -40,18 +39,28 @@ export const makeGetPageRequest = <R extends Response | undefined>(
 ): Request => {
   const { sid, baseURL, followRename, projects } = setDefaults(options ?? {});
 
-  const params = new URLSearchParams([
-    ["followRename", `${followRename ?? true}`],
-    ...(projects?.map?.((id) => ["projects", id]) ?? []),
-  ]);
+  const params = new URLSearchParams();
+  // The API follows renames whenever this parameter is present, even for
+  // `followRename=false`, so omit it entirely when following is disabled.
+  if (followRename !== false) params.append("followRename", "true");
+  for (const id of projects ?? []) params.append("projects", id);
 
+  const query = params.toString();
   return new Request(
-    `${baseURL}api/pages/v2/${project}/${encodeTitleURI(title)}?${params}`,
+    `${baseURL}api/pages/v2/${project}/${encodeTitleURI(title)}${
+      query ? `?${query}` : ""
+    }`,
     sid ? { headers: { Cookie: cookie(sid) } } : undefined,
   );
 };
 
 /** Retrieves JSON data for a specified page
+ *
+ * The `/api/pages/v2/:project/:title` endpoint is used. A non-existent title
+ * may return a 404 error, or a 200 response with `persistent: false` (a page
+ * template). Both responses were observed even in public projects, so always
+ * check `page.persistent` instead of treating a 200 response as an existing
+ * page.
  *
  * @experimental **UNSTABLE**: New API, yet to be vetted.
  *
@@ -71,7 +80,7 @@ export const getPage = <R extends Response | undefined = Response>(
   options?: GetPageOption<R>,
 ): Promise<
   ResponseOfEndpoint<{
-    200: PageWithInfoboxDefinition | PageWithoutInfoboxDefinition;
+    200: Page;
     404: NotFoundError;
     401: NotLoggedInError;
     403: NotMemberError;
@@ -81,7 +90,7 @@ export const getPage = <R extends Response | undefined = Response>(
     makeGetPageRequest(project, title, options),
   ) as Promise<
     ResponseOfEndpoint<{
-      200: PageWithInfoboxDefinition | PageWithoutInfoboxDefinition;
+      200: Page;
       404: NotFoundError;
       401: NotLoggedInError;
       403: NotMemberError;
