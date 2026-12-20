@@ -1,5 +1,7 @@
 import { createErr, createOk, type Result } from "option-t/plain_result";
 import type { Socket } from "socket.io-client";
+import { isRecord } from "@core/unknownutil/is/record";
+import { isString } from "@core/unknownutil/is/string";
 import type {
   JoinRoomRequest,
   JoinRoomResponse,
@@ -118,13 +120,36 @@ export const emit = <EventName extends keyof WrapperdEmitEvents>(
   // deno-lint-ignore no-explicit-any
   (socket as any).emit(eventName, data, (res: any) => {
     dispose();
-    if ("error" in res) {
+    const ack: unknown = res;
+    if (!isRecord(ack)) {
+      resolve(
+        createErr({
+          name: "UnexpectedRequestError",
+          error: res ?? null,
+        }),
+      );
+      return;
+    }
+    if ("error" in ack) {
+      const rawError: unknown = res.error;
+      // deno-lint-ignore no-explicit-any
+      const error = rawError as any;
       resolve(
         createErr(
-          isPageCommitError(res.error)
-            ? res.error
-            : { name: "UnexpectedRequestError", ...res },
+          isRecord(rawError) && isString(rawError.name) &&
+            isPageCommitError(rawError as { name: string })
+            ? error
+            : { name: "UnexpectedRequestError", error: error ?? null },
         ),
+      );
+      return;
+    }
+    if (!("data" in ack)) {
+      resolve(
+        createErr({
+          name: "UnexpectedRequestError",
+          error: res,
+        }),
       );
       return;
     }
