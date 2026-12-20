@@ -13,9 +13,10 @@ union for persistent and non-persistent (template) pages.
 - [ ] Replace `PageWithInfoboxDefinition` / `PageWithoutInfoboxDefinition` with
       `Page`, and check `page.infoboxDefinition.length` at runtime when you need
       to distinguish them.
-- [ ] Handle `persistent: false` returned with HTTP 200 for a non-existent title
-      in a private project. Do not access `commitId`, `charsCount`, or
-      `linesCount` without narrowing on `page.persistent === true`.
+- [ ] Handle `persistent: false` returned with HTTP 200 for a non-existent
+      title. This can happen in public projects too. Do not access `commitId`,
+      `charsCount`, or `linesCount` without narrowing on
+      `page.persistent === true`.
 - [ ] Remove accesses to `page.relatedPages` and call `getLinks1hop`,
       `getLinks2hop`, or `getProjectLinks1hop` from `@cosense/std/rest` instead.
 - [ ] Remove `RelatedPages` type usage and migrate to `Links1hopResponse` /
@@ -74,13 +75,9 @@ let withoutInfobox: PageWithoutInfoboxDefinition; // infoboxDefinition: []
 After:
 
 ```ts
-import type {
-  NonPersistentPage,
-  Page,
-  PersistentPage,
-} from "@cosense/types/rest";
+import type { Page } from "@cosense/types/rest";
 
-let page: Page; // PersistentPage | NonPersistentPage
+declare const page: Page; // PersistentPage | NonPersistentPage
 const hasInfobox = page.infoboxDefinition.length > 0;
 ```
 
@@ -122,8 +119,8 @@ const pageRes = await getPage(project, title);
 if (isErr(pageRes)) throw new Error(pageRes.err.message);
 const page = unwrapOk(pageRes);
 
-// HTTP 200 does not always mean the page exists. Private projects can return
-// a template with persistent: false for a non-existent title.
+// HTTP 200 does not always mean the page exists. The API can return a
+// template with persistent: false for a non-existent title.
 if (!page.persistent) {
   // Treat as a non-existent page. commitId / charsCount / linesCount are
   // unavailable here.
@@ -165,9 +162,11 @@ Errors are `NotFoundError`, `NotLoggedInError`, `NotMemberError`,
 `TooLongURIError` (414), `HTTPError`, or a fetch error, and are returned as an
 `option-t` `Result`.
 
-`RelatedPagesQuery` options are:
+`RelatedPagesOptions` options are:
 
-- `followRename?: boolean` (defaults to `true`, same as `getPage`)
+- `followRename?: boolean` (defaults to `true`, same as `getPage`; when `false`,
+  the `followRename` query parameter is omitted because the API follows renames
+  whenever the parameter is present, even when it is `false`)
 - `search?: string`
 - `op?: "or"`
 - `perPage?: number`
@@ -205,7 +204,10 @@ import {
   getLinks2hop,
   getProjectLinks1hop,
 } from "@cosense/std/rest";
+import type { ProjectId } from "@cosense/types/rest";
 import { isErr, unwrapOk } from "option-t/plain_result";
+
+declare const otherProjectId: ProjectId; // project ID, not the project name
 
 const links1hopRes = await getLinks1hop(project, title, {
   search: "query",
@@ -218,7 +220,7 @@ const links1hopData = unwrapOk(links1hopRes);
 const links1hop = links1hopData.links1hop;
 const hasBackLinksOrIcons = links1hopData.hasBackLinksOrIcons;
 const searchBackend = links1hopData.searchBackend;
-const charsCount = links1hopData.charsCount; // number (not per-hop object)
+const charsCount = links1hopData.charsCount; // number (not the old per-hop object)
 const nextId = links1hopData.pagination.nextId;
 
 const links2hopRes = await getLinks2hop(project, title, {
@@ -232,7 +234,7 @@ const links2hop = links2hopData.links2hop;
 const hiddenHeadwordsLc = links2hopData.hiddenHeadwordsLc;
 
 const projectLinksRes = await getProjectLinks1hop(project, title, {
-  projects: ["other-project"],
+  projects: [otherProjectId],
 });
 if (isErr(projectLinksRes)) throw new Error(projectLinksRes.err.message);
 const projectLinks1hop = unwrapOk(projectLinksRes).projectLinks1hop;
@@ -250,10 +252,14 @@ const projectLinks1hop = unwrapOk(projectLinksRes).projectLinks1hop;
 | `fatHeadwordsLc`                       | Removed; no direct equivalent in the new API                                                                                  |
 | `search`                               | Pass as the `search` (and `op`) option; each `RelatedPage` may also have `search?: SearchQuery`                               |
 | `searchBackend`                        | `searchBackend` on the response (`Links2hopResponse` / `ProjectLinks1hopResponse` make it optional)                           |
-| `synonyms`                             | `synonyms` on the response (`Links2hopResponse` makes it optional)                                                            |
-| `charsCount: { links1hop, links2hop }` | Removed as an object; `Links1hopResponse.charsCount` is a number, and `Links2hopResponse` has no `charsCount`                 |
-| `kcsControlTagsLc`                     | `Links1hopResponse.kcsControlTagsLc`                                                                                          |
+| `charsCount: { links1hop, links2hop }` | Removed as an object; `Links1hopResponse.charsCount` is a single number                                                       |
+| —                                      | `synonyms` on `Links1hopResponse` (`Links2hopResponse` makes it optional); not present on the old `relatedPages`              |
+| —                                      | `kcsControlTagsLc` on `Links1hopResponse`; not present on the old `relatedPages`                                              |
 | —                                      | Pagination is available as `response.pagination` (`perPage`, `total`, `hasNext`, `nextId`, `totalLimit`, `totalExceedsLimit`) |
+
+`Links1hopResponse.charsCount` was observed to be the sum of the returned 1-hop
+pages' `charsCount`, not the source page's `charsCount`. Do not replace the old
+per-hop values with it without checking what your code expects.
 
 There is intentionally no compatibility wrapper that rebuilds `relatedPages` on
 `getPage`. Call the related pages APIs explicitly and handle pagination with
@@ -285,21 +291,23 @@ do {
   last-access timestamp rather than the old API-caller-specific `lastAccessed`
   field.
 - `RelatedPagesQueryParams` is available from `@cosense/types/rest`;
-  `@cosense/std/rest` provides `RelatedPagesQuery` (adding `BaseOptions`).
+  `@cosense/std/rest` provides `RelatedPagesOptions` (adding `BaseOptions`).
 - `Link1HopPage` and `Link2HopPage` are aliases of `RelatedPage`;
   `ProjectRelatedPage` is used for external project links.
-- `RelatedPage.user` / `lastUpdateUser` are `UserRef | null`, and `users` is
-  `UserRef[]`.
+- `RelatedPage.descriptions` is now optional (`descriptions?: string[]`).
+- `RelatedPage` adds `user` / `lastUpdateUser` (`UserRef | null`) and `users`
+  (`UserRef[]`).
 
 ## 4. `getPage` behavior on non-persistent pages
 
 Both the REST `getPage` and the unstable API `getPage` now return `Page` and use
 `/api/pages/v2/:project/:title`.
 
-- A non-existent title in a public project returns `NotFoundError` (404).
-- A non-existent title in a private project may return HTTP 200 with
-  `persistent: false`. This is `NonPersistentPage` (a template), and its `id`
-  and user fields may be placeholders.
+- A non-existent title may return `NotFoundError` (404), or HTTP 200 with
+  `persistent: false`. Both responses were observed in public projects, so
+  project visibility alone does not determine which one you get.
+- HTTP 200 with `persistent: false` is `NonPersistentPage` (a template), and its
+  `id` and user fields may be placeholders.
 - `NonPersistentPage` has no `commitId`, `charsCount`, or `linesCount`.
 
 Always check `page.persistent` before treating a 200 response as an existing
@@ -345,7 +353,8 @@ if (isErr(res)) {
   `getLinks1hop` / `getLinks2hop`; per-page `search` is optional on
   `RelatedPage`.
 - `page.relatedPages.charsCount.links1hop`: the object is removed;
-  `Links1hopResponse.charsCount` is a number.
+  `Links1hopResponse.charsCount` is a single number (observed as the sum of the
+  returned 1-hop pages' `charsCount`, not the source page's count).
 - `page.collaborators`: removed. Use `page.users` / `page.user` for available
   editor references (there is no exact replacement for the old creator-excluded
   list).
@@ -372,7 +381,7 @@ deno install
 deno fmt --check
 deno lint
 deno check --remote **/*.ts
-deno test --allow-read=./ --doc --parallel --shuffle --no-check
+deno test --allow-read=./ --allow-env --doc --parallel --shuffle --no-check
 ```
 
 In `@cosense/std` itself, the equivalent command is:

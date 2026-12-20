@@ -82,11 +82,19 @@ export const patch = (
     title,
     async (page, attempts, prev, reason) => {
       if (reason === "DuplicateTitleError") {
-        const fallbackTitle = suggestUnDupTitle(title);
-        return prev.map((change) => {
-          if ("title" in change) change.title = fallbackTitle;
-          return change;
-        }) as ChangeToPush[] | [DeletePageChange];
+        // Derive the next candidate from the title that conflicted last time.
+        // Using the original title here would resend the same candidate forever.
+        const previousTitle = prev.reduce<string | undefined>(
+          (found, change) =>
+            "title" in change && typeof change.title === "string"
+              ? change.title
+              : found,
+          undefined,
+        ) ?? title;
+        const fallbackTitle = suggestUnDupTitle(previousTitle);
+        return prev.map((change) =>
+          "title" in change ? { ...change, title: fallbackTitle } : change
+        ) as ChangeToPush[] | [DeletePageChange];
       }
       const pending = update(page.lines, { ...page, attempts });
       const newContent = pending instanceof Promise ? await pending : pending;
@@ -95,9 +103,15 @@ export const patch = (
         ? ([newContent, undefined] as const)
         : ([newContent.lines, newContent.pin] as const);
 
-      if (newLines.length === 0) return [{ deleted: true }];
+      // A non-persistent page has nothing to delete. Sending a delete commit
+      // would target a page that does not exist yet.
+      if (newLines.length === 0) {
+        return page.persistent ? [{ deleted: true }] : [];
+      }
 
-      const changes = page.lines === newLines
+      // makeChanges always emits a title change for a non-persistent page, so
+      // do not skip it when only metadata such as `pin` changes.
+      const changes = page.lines === newLines && page.persistent
         ? []
         : [...makeChanges(page, newLines, page.userId)];
       if (

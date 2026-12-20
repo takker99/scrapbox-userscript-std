@@ -28,7 +28,7 @@ Deno.test("makeGetPageRequest", async (t) => {
     const apiRequest = makeGetPageRequest(project, title, options);
 
     assertEquals(apiRequest.url, restRequest.url);
-    assertEquals(apiRequest.url, `${baseUrl}?followRename=false`);
+    assertEquals(apiRequest.url, baseUrl);
   });
 
   await t.step("projects", () => {

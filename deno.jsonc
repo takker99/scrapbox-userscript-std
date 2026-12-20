@@ -83,7 +83,7 @@
         "test"
       ]
     },
-    "coverage": "deno test --allow-read=./ --doc --parallel --shuffle --coverage --no-check && deno coverage --html",
+    "coverage": "deno test --allow-read=./ --allow-env --doc --parallel --shuffle --coverage --no-check && deno coverage --html",
     "doc": "deno doc --html mod.ts",
     "fix": {
       "command": "deno fmt && deno lint --fix && deno publish --dry-run --allow-dirty",
@@ -99,7 +99,7 @@
         "npm:build"
       ]
     },
-    "test": "deno test --allow-read=./ --doc --parallel --shuffle --no-check",
+    "test": "deno test --allow-read=./ --allow-env --doc --parallel --shuffle --no-check",
     "type-check": "deno check --remote **/*.ts",
     // from https://github.com/jsr-core/unknownutil/blob/v4.2.2/deno.jsonc#L84-L85
     "update": "deno outdated --update",

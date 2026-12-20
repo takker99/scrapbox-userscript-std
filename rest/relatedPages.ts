@@ -21,10 +21,14 @@ import type { PageError } from "./pages.ts";
 
 /** Options for the related pages APIs
  *
- * Shared query parameters for `/links1hop`, `/links2hop`, and `/projectLinks1hop`.
+ * Query parameters for `/links1hop`, `/links2hop`, and `/projectLinks1hop`.
+ *
+ * `followRename` is `true` by default. When set to `false`, the parameter is
+ * omitted because the API follows renames whenever `followRename` is present,
+ * even when its value is `false`.
  */
-export interface RelatedPagesQuery extends BaseOptions {
-  /** follow rename */
+export interface RelatedPagesOptions extends BaseOptions {
+  /** follow rename. Defaults to `true`. @default true */
   followRename?: boolean;
 
   /** full-text search query */
@@ -46,7 +50,7 @@ export interface RelatedPagesQuery extends BaseOptions {
 export type RelatedPagesError = PageError;
 
 /** Build query parameters shared by the related pages APIs */
-const buildSearchParams = (options: RelatedPagesQuery): URLSearchParams => {
+const buildSearchParams = (options: RelatedPagesOptions): URLSearchParams => {
   const {
     followRename,
     search,
@@ -56,15 +60,29 @@ const buildSearchParams = (options: RelatedPagesQuery): URLSearchParams => {
     projects,
   } = setDefaults(options);
 
-  const params = new URLSearchParams([
-    ["followRename", `${followRename ?? true}`],
-  ]);
+  const params = new URLSearchParams();
+  // The API follows renames whenever this parameter is present, even for
+  // `followRename=false`, so omit it entirely when following is disabled.
+  if (followRename !== false) params.append("followRename", "true");
   if (search !== undefined) params.append("search", search);
   if (op !== undefined) params.append("op", op);
   if (perPage !== undefined) params.append("perPage", `${perPage}`);
   if (nextId !== undefined) params.append("nextId", nextId);
   for (const id of projects ?? []) params.append("projects", id);
   return params;
+};
+
+const buildURL = (
+  hostName: string,
+  project: string,
+  title: string,
+  endpoint: string,
+  params: URLSearchParams,
+): string => {
+  const query = params.toString();
+  return `https://${hostName}/api/pages/v2/${project}/${
+    encodeTitleURI(title)
+  }/${endpoint}${query ? `?${query}` : ""}`;
 };
 
 const relatedPages_fromResponse = async <T>(
@@ -106,7 +124,7 @@ export interface GetLinks1hop {
   toRequest: (
     project: string,
     title: string,
-    options?: RelatedPagesQuery,
+    options?: RelatedPagesOptions,
   ) => Request;
 
   /** Extracts 1-hop related pages from the API response
@@ -121,7 +139,7 @@ export interface GetLinks1hop {
   (
     project: string,
     title: string,
-    options?: RelatedPagesQuery,
+    options?: RelatedPagesOptions,
   ): Promise<
     Result<Links1hopResponse, RelatedPagesError | FetchError>
   >;
@@ -136,9 +154,7 @@ const getLinks1hop_toRequest: GetLinks1hop["toRequest"] = (
   const params = buildSearchParams(options ?? {});
 
   return new Request(
-    `https://${hostName}/api/pages/v2/${project}/${
-      encodeTitleURI(title)
-    }/links1hop?${params}`,
+    buildURL(hostName, project, title, "links1hop", params),
     sid ? { headers: { Cookie: cookie(sid) } } : undefined,
   );
 };
@@ -183,7 +199,7 @@ export interface GetLinks2hop {
   toRequest: (
     project: string,
     title: string,
-    options?: RelatedPagesQuery,
+    options?: RelatedPagesOptions,
   ) => Request;
 
   /** Extracts 2-hop related pages from the API response
@@ -198,7 +214,7 @@ export interface GetLinks2hop {
   (
     project: string,
     title: string,
-    options?: RelatedPagesQuery,
+    options?: RelatedPagesOptions,
   ): Promise<
     Result<Links2hopResponse, RelatedPagesError | FetchError>
   >;
@@ -213,9 +229,7 @@ const getLinks2hop_toRequest: GetLinks2hop["toRequest"] = (
   const params = buildSearchParams(options ?? {});
 
   return new Request(
-    `https://${hostName}/api/pages/v2/${project}/${
-      encodeTitleURI(title)
-    }/links2hop?${params}`,
+    buildURL(hostName, project, title, "links2hop", params),
     sid ? { headers: { Cookie: cookie(sid) } } : undefined,
   );
 };
@@ -260,7 +274,7 @@ export interface GetProjectLinks1hop {
   toRequest: (
     project: string,
     title: string,
-    options?: RelatedPagesQuery,
+    options?: RelatedPagesOptions,
   ) => Request;
 
   /** Extracts external project links from the API response
@@ -275,7 +289,7 @@ export interface GetProjectLinks1hop {
   (
     project: string,
     title: string,
-    options?: RelatedPagesQuery,
+    options?: RelatedPagesOptions,
   ): Promise<
     Result<ProjectLinks1hopResponse, RelatedPagesError | FetchError>
   >;
@@ -290,9 +304,7 @@ const getProjectLinks1hop_toRequest: GetProjectLinks1hop["toRequest"] = (
   const params = buildSearchParams(options ?? {});
 
   return new Request(
-    `https://${hostName}/api/pages/v2/${project}/${
-      encodeTitleURI(title)
-    }/projectLinks1hop?${params}`,
+    buildURL(hostName, project, title, "projectLinks1hop", params),
     sid ? { headers: { Cookie: cookie(sid) } } : undefined,
   );
 };

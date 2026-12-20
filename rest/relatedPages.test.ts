@@ -3,7 +3,7 @@ import {
   getLinks1hop,
   getLinks2hop,
   getProjectLinks1hop,
-  type RelatedPagesQuery,
+  type RelatedPagesOptions,
 } from "./relatedPages.ts";
 
 const project = "takker";
@@ -21,7 +21,7 @@ Deno.test("related pages API requests", async (t) => {
     );
     assertEquals(defaultRequest.headers.get("Cookie"), null);
 
-    const options: RelatedPagesQuery = {
+    const options: RelatedPagesOptions = {
       followRename: false,
       search: "hello world",
       op: "or",
@@ -33,7 +33,7 @@ Deno.test("related pages API requests", async (t) => {
     const request = getLinks1hop.toRequest(project, title, options);
     assertEquals(
       request.url,
-      `${baseUrl}/links1hop?followRename=false&search=hello+world&op=or&perPage=10&nextId=abc&projects=project-1&projects=project-2`,
+      `${baseUrl}/links1hop?search=hello+world&op=or&perPage=10&nextId=abc&projects=project-1&projects=project-2`,
     );
     assertEquals(request.headers.get("Cookie"), "connect.sid=session-id");
   });
@@ -45,7 +45,7 @@ Deno.test("related pages API requests", async (t) => {
       `${baseUrl}/links2hop?followRename=true`,
     );
 
-    const options: RelatedPagesQuery = {
+    const options: RelatedPagesOptions = {
       followRename: false,
       search: "hello world",
       op: "or",
@@ -55,7 +55,7 @@ Deno.test("related pages API requests", async (t) => {
     const request = getLinks2hop.toRequest(project, title, options);
     assertEquals(
       request.url,
-      `${baseUrl}/links2hop?followRename=false&search=hello+world&op=or&perPage=10&nextId=abc`,
+      `${baseUrl}/links2hop?search=hello+world&op=or&perPage=10&nextId=abc`,
     );
   });
 
@@ -66,7 +66,7 @@ Deno.test("related pages API requests", async (t) => {
       `${baseUrl}/projectLinks1hop?followRename=true`,
     );
 
-    const options: RelatedPagesQuery = {
+    const options: RelatedPagesOptions = {
       followRename: false,
       projects: ["project-1", "project-2"],
       sid: "session-id",
@@ -74,8 +74,24 @@ Deno.test("related pages API requests", async (t) => {
     const request = getProjectLinks1hop.toRequest(project, title, options);
     assertEquals(
       request.url,
-      `${baseUrl}/projectLinks1hop?followRename=false&projects=project-1&projects=project-2`,
+      `${baseUrl}/projectLinks1hop?projects=project-1&projects=project-2`,
     );
     assertEquals(request.headers.get("Cookie"), "connect.sid=session-id");
+  });
+
+  await t.step("followRename: false omits the query parameter", () => {
+    // The API follows renames whenever `followRename` is present, even when
+    // its value is `false`, so disabling it must omit the parameter.
+    for (
+      const toRequest of [
+        getLinks1hop.toRequest,
+        getLinks2hop.toRequest,
+        getProjectLinks1hop.toRequest,
+      ]
+    ) {
+      const request = toRequest(project, title, { followRename: false });
+      assertEquals(request.url.includes("followRename"), false);
+      assertEquals(request.url.endsWith("?"), false);
+    }
   });
 });

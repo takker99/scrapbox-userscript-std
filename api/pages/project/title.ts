@@ -39,22 +39,28 @@ export const makeGetPageRequest = <R extends Response | undefined>(
 ): Request => {
   const { sid, baseURL, followRename, projects } = setDefaults(options ?? {});
 
-  const params = new URLSearchParams([
-    ["followRename", `${followRename ?? true}`],
-    ...(projects?.map?.((id) => ["projects", id]) ?? []),
-  ]);
+  const params = new URLSearchParams();
+  // The API follows renames whenever this parameter is present, even for
+  // `followRename=false`, so omit it entirely when following is disabled.
+  if (followRename !== false) params.append("followRename", "true");
+  for (const id of projects ?? []) params.append("projects", id);
 
+  const query = params.toString();
   return new Request(
-    `${baseURL}api/pages/v2/${project}/${encodeTitleURI(title)}?${params}`,
+    `${baseURL}api/pages/v2/${project}/${encodeTitleURI(title)}${
+      query ? `?${query}` : ""
+    }`,
     sid ? { headers: { Cookie: cookie(sid) } } : undefined,
   );
 };
 
 /** Retrieves JSON data for a specified page
  *
- * The `/api/pages/v2/:project/:title` endpoint is used. For a non-existent
- * title, public projects return a 404 error, while private projects may
- * return a 200 response with `persistent: false` (a page template).
+ * The `/api/pages/v2/:project/:title` endpoint is used. A non-existent title
+ * may return a 404 error, or a 200 response with `persistent: false` (a page
+ * template). Both responses were observed even in public projects, so always
+ * check `page.persistent` instead of treating a 200 response as an existing
+ * page.
  *
  * @experimental **UNSTABLE**: New API, yet to be vetted.
  *

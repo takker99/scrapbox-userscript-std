@@ -139,7 +139,9 @@ export type CommitMakeHandler = (
  * @param makeCommit - Function that generates the changes to apply.
  *                    Return empty array to cancel the operation.
  * @param options - Optional configuration for push behavior
- * @returns On success/cancel: new commit ID
+ * @returns On success: the new commit ID returned by the server
+ *          On cancel (empty changes): the current commit ID, or `""` when the
+ *          page is non-persistent and has no commit yet
  *          On max retries: {@linkcode RetryError}
  *          On other errors: Various error types (see {@linkcode PushError})
  */
@@ -180,7 +182,8 @@ export const push = async (
       changes = pending instanceof Promise ? await pending : pending;
       attempts++;
 
-      // Empty changes indicate operation cancellation
+      // Empty changes indicate operation cancellation. A non-persistent page
+      // has no commit ID yet, so return an empty string in that case.
       if (changes.length === 0) {
         return createOk(metadata.persistent ? metadata.commitId : "");
       }
